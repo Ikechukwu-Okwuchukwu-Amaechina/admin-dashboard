@@ -8,6 +8,24 @@ A lightweight Node.js scaffold for an admin dashboard application. This reposito
 - Ready to extend with your preferred framework (Express, Next.js, React, etc.)
 - Version-controlled with Git and a Node-friendly .gitignore
 
+## Project Structure
+```
+admin-dashboard/
+├─ config/        # App configuration (env, db, app settings)
+├─ controllers/   # Route handlers and controller logic
+├─ middleware/    # Custom middleware (auth, logging, validation)
+├─ models/        # Data models or schemas (e.g., Mongoose/Prisma)
+├─ routes/        # Route definitions and routers
+├─ README.md
+├─ package.json
+└─ .gitignore
+```
+
+Notes:
+- Place reusable logic in `controllers/` and wire them in `routes/`.
+- Add any environment variables to `.env` (already git-ignored).
+- Typical entry file is `server.js` or `app.js` at the project root that loads config, middleware, models, and routes.
+
 ## Installation & Usage
 1. Ensure you have Node.js (LTS) and npm installed.
 2. Install dependencies:
