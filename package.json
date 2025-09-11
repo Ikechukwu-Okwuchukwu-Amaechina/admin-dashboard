@@ -1,9 +1,12 @@
 {
   "name": "admin-dashboard",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "test": "jest",
+    "test:watch": "jest --watch"
   },
   "repository": {
     "type": "git",
@@ -16,5 +19,26 @@
     "url": "https://github.com/Ikechukwu-Okwuchukwu-Amaechina/admin-dashboard/issues"
   },
   "homepage": "https://github.com/Ikechukwu-Okwuchukwu-Amaechina/admin-dashboard#readme",
-  "description": ""
+  "description": "A lightweight Node.js scaffold for an admin dashboard application. This repository currently includes a minimal `package.json` and is ready for you to extend with your chosen stack.",
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.18.1"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "mongodb-memory-server": "^10.2.0",
+    "nodemon": "^3.1.10",
+    "supertest": "^7.1.4"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 60000,
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/setup.js"
+    ]
+  }
 }
