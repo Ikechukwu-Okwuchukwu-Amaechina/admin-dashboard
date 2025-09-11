@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const RefreshToken = require('../models/RefreshToken');
 const { generateAccessToken, generateRefreshToken, createTokenResponse } = require('../utils/jwt');
+const { logActivity, getClientIP } = require('../utils/activityLogger');
 
 // Register a new user
 const signup = async (req, res) => {
@@ -29,10 +30,20 @@ const signup = async (req, res) => {
       name,
       email,
       password,
-      role: role || 'user' // Default role is 'user'
+      role: role || 'User' // Default role is 'User'
     });
 
     await user.save();
+
+    // Log user creation activity
+    await logActivity(
+      user._id,
+      'user_created',
+      getClientIP(req),
+      { registeredRole: user.role },
+      null,
+      req.get('User-Agent')
+    );
 
     // Generate tokens
     const accessToken = generateAccessToken(user._id);
@@ -83,20 +94,69 @@ const login = async (req, res) => {
     // Find user by email
     const user = await User.findOne({ email });
     if (!user) {
+      // Log failed login attempt
+      await logActivity(
+        null,
+        'login_failed',
+        getClientIP(req),
+        { email, reason: 'user_not_found' },
+        null,
+        req.get('User-Agent')
+      );
+      
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password'
       });
     }
 
+    // Check if account is locked
+    if (user.accountLocked) {
+      await logActivity(
+        user._id,
+        'login_failed',
+        getClientIP(req),
+        { email, reason: 'account_locked' },
+        null,
+        req.get('User-Agent')
+      );
+      
+      return res.status(401).json({
+        success: false,
+        message: 'Account is locked. Please contact administrator.'
+      });
+    }
+
     // Check password
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
+      // Increment login attempts
+      user.loginAttempts += 1;
+      if (user.loginAttempts >= 5) {
+        user.accountLocked = true;
+      }
+      await user.save();
+
+      // Log failed login attempt
+      await logActivity(
+        user._id,
+        'login_failed',
+        getClientIP(req),
+        { email, reason: 'invalid_password', attempts: user.loginAttempts },
+        null,
+        req.get('User-Agent')
+      );
+      
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password'
       });
     }
+
+    // Reset login attempts on successful login
+    user.loginAttempts = 0;
+    user.lastLogin = new Date();
+    await user.save();
 
     // Generate tokens
     const accessToken = generateAccessToken(user._id);
@@ -108,6 +168,16 @@ const login = async (req, res) => {
       user: user._id
     });
     await refreshTokenDoc.save();
+
+    // Log successful login
+    await logActivity(
+      user._id,
+      'login',
+      getClientIP(req),
+      { email },
+      null,
+      req.get('User-Agent')
+    );
 
     res.status(200).json({
       success: true,
@@ -199,14 +269,26 @@ const logout = async (req, res) => {
       });
     }
 
-    // Remove refresh token from database
-    const result = await RefreshToken.findOneAndDelete({ token: refreshToken });
+    // Find and remove refresh token from database
+    const tokenDoc = await RefreshToken.findOneAndDelete({ token: refreshToken }).populate('user');
     
-    if (!result) {
+    if (!tokenDoc) {
       return res.status(404).json({
         success: false,
         message: 'Refresh token not found'
       });
+    }
+
+    // Log logout activity
+    if (tokenDoc.user) {
+      await logActivity(
+        tokenDoc.user._id,
+        'logout',
+        getClientIP(req),
+        {},
+        null,
+        req.get('User-Agent')
+      );
     }
 
     res.status(200).json({

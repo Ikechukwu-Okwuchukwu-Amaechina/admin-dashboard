@@ -1,195 +1,219 @@
 # Admin Dashboard API
 
-A secure Node.js/Express API with JWT authentication and refresh tokens for admin dashboard applications.
+A secure Node.js/Express API with JWT authentication, refresh tokens, role‑based access control, activity logging, and usage analytics for admin dashboard applications.
+
+## Contents
+- Features
+- Quick Start
+- Environment Variables
+- Run & Dev Scripts
+- Authentication Flow
+- API Overview (Copy‑Ready)
+- Models
+- Role Matrix
+- Logs & Stats
+- Testing
+- Security Notes
+- Known Issues / TODO
 
 ## Features
+- ✅ User registration & login
+- ✅ Bcrypt password hashing
+- ✅ Short‑lived JWT access tokens (default 15m)
+- ✅ Refresh tokens persisted in MongoDB (default 7d)
+- ✅ Role Based Access Control: User | Manager | Admin
+- ✅ Ownership checks (user can only modify own profile unless elevated)
+- ✅ Activity logging (login, logout, role changes, profile updates, user CRUD, exports)
+- ✅ Rate limiting on login
+- ✅ Security headers (Helmet) + basic hardening
+- ✅ Exportable activity logs (JSON / CSV)
+- ✅ Aggregated statistics (users, logins, active users)
+- ✅ Jest + Supertest test setup with in‑memory Mongo
 
-- ✅ User registration with email validation
-- ✅ Secure password hashing with bcrypt
-- ✅ JWT access tokens (short-lived, 15 minutes)
-- ✅ Refresh tokens (long-lived, 7 days) stored in database
-- ✅ Role-based access control (user/admin)
-- ✅ Protected routes with Bearer token authentication
-- ✅ Token refresh endpoint
-- ✅ Secure logout with token invalidation
-
-## Setup
-
-1. Install dependencies:
+## Quick Start
 ```bash
 npm install
+cp .env.example .env   # if you add an example file
+# edit .env values
+npm run dev
 ```
+Server default: http://localhost:3000
 
-2. Create a `.env` file with your configuration:
+## Environment Variables
 ```env
 PORT=3000
 MONGODB_URI=mongodb://localhost:27017/admin-dashboard
-JWT_SECRET=your_jwt_secret_key_here
+JWT_SECRET=change_me
 JWT_EXPIRES_IN=15m
-REFRESH_TOKEN_SECRET=your_refresh_token_secret_key_here
+REFRESH_TOKEN_SECRET=change_me_refresh
 REFRESH_TOKEN_EXPIRES_IN=7d
 ```
 
-3. Start the server:
+## Run & Dev Scripts
 ```bash
-# Development mode
-npm run dev
-
-# Production mode
-npm start
-```
-
-## API Endpoints
-
-### Authentication
-
-#### Register User
-```http
-POST /api/auth/signup
-Content-Type: application/json
-
-{
-  "name": "John Doe",
-  "email": "john@example.com",
-  "password": "password123",
-  "role": "user"  // optional, defaults to "user"
-}
-```
-
-#### Login
-```http
-POST /api/auth/login
-Content-Type: application/json
-
-{
-  "email": "john@example.com",
-  "password": "password123"
-}
-```
-
-#### Refresh Token
-```http
-POST /api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "your_refresh_token_here"
-}
-```
-
-#### Logout
-```http
-POST /api/auth/logout
-Content-Type: application/json
-
-{
-  "refreshToken": "your_refresh_token_here"
-}
-```
-
-#### Get User Profile
-```http
-GET /api/auth/profile
-Authorization: Bearer your_access_token_here
-```
-
-### Protected Routes
-
-#### User Dashboard
-```http
-GET /api/dashboard
-Authorization: Bearer your_access_token_here
-```
-
-#### Admin Panel (Admin only)
-```http
-GET /api/admin
-Authorization: Bearer your_access_token_here
+npm run dev   # nodemon
+npm start     # production
+npm test      # run Jest test suite
 ```
 
 ## Authentication Flow
+1. Signup/Login -> returns access + refresh tokens
+2. Use access token in: `Authorization: Bearer <accessToken>`
+3. When access token expires -> call refresh endpoint with refresh token to get new access token
+4. Logout -> refresh token deleted (server‑side invalidation)
 
-1. **Register/Login**: Receive both access token (15min) and refresh token (7 days)
-2. **Make requests**: Use access token in `Authorization: Bearer <token>` header
-3. **Token expires**: Use refresh token to get new access token
-4. **Logout**: Invalidate refresh token in database
+## API Overview (Copy‑Ready Endpoints)
+Base path may be prefixed (`/api`) depending on how `app.js` mounts routers. Examples below assume `/api` prefix; remove if not used.
 
-## Token Usage
-
-All protected routes require the access token in the Authorization header:
-```
-Authorization: Bearer your_access_token_here
-```
-
-## Database Models
-
-### User
-- `name`: String (required)
-- `email`: String (required, unique)
-- `password`: String (required, hashed with bcrypt)
-- `role`: String (enum: 'user', 'admin', default: 'user')
-
-### RefreshToken
-- `token`: String (required, unique)
-- `user`: ObjectId (reference to User)
-- `expiresAt`: Date (auto-expires after 7 days)
-
-## Security Features
-
-- Passwords hashed with bcrypt (salt rounds: 12)
-- JWT tokens with short expiration (15 minutes)
-- Refresh tokens stored in database for invalidation
-- CORS enabled
-- Input validation and sanitization
-- Role-based access control
-
-## Project Structure
-```
-admin-dashboard/
-├─ config/        # App configuration (env, db, app settings)
-├─ controllers/   # Route handlers and controller logic
-├─ middleware/    # Custom middleware (auth, logging, validation)
-├─ models/        # Data models or schemas (e.g., Mongoose/Prisma)
-├─ routes/        # Route definitions and routers
-├─ README.md
-├─ package.json
-└─ .gitignore
-```
-
-Notes:
-- Place reusable logic in `controllers/` and wire them in `routes/`.
-- Add any environment variables to `.env` (already git-ignored).
-- Typical entry file is `server.js` or `app.js` at the project root that loads config, middleware, models, and routes.
-
-## Installation & Usage
-1. Ensure you have Node.js (LTS) and npm installed.
-2. Install dependencies:
-
-```bash
-npm install
-```
-
-3. Add your application entry file (e.g., `index.js` or `src/server.js`).
-4. Define run scripts in `package.json` (e.g., `start`, `dev`). Example:
-
-```json
+### Auth
+```http
+POST /api/auth/signup
+Content-Type: application/json
 {
-  "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js"
-  }
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "StrongPass123!",
+  "role": "User"   // optional: User | Manager | Admin
 }
 ```
-
-Run your app:
-
-```bash
-npm run start
+```http
+POST /api/auth/login
+Content-Type: application/json
+{
+  "email": "jane@example.com",
+  "password": "StrongPass123!"
+}
+```
+```http
+POST /api/auth/refresh
+Content-Type: application/json
+{ "refreshToken": "<refresh-token>" }
+```
+```http
+POST /api/auth/logout
+Content-Type: application/json
+{ "refreshToken": "<refresh-token>" }
+```
+```http
+GET /api/auth/profile
+Authorization: Bearer <access-token>
 ```
 
-## Technologies Used
-- Node.js
-- npm
+### Users
+```http
+GET /api/users?role=Admin&search=jane&page=1&limit=20  # Admin only
+```
+```http
+GET /api/users/:id        # Owner OR Manager/Admin
+```
+```http
+PUT /api/users/:id        # Owner OR Manager/Admin
+Content-Type: application/json
+{ "name": "Jane Updated", "email": "jane2@example.com" }
+```
+```http
+PUT /api/users/:id/role   # Admin only
+Content-Type: application/json
+{ "role": "Manager" }  # User | Manager | Admin
+```
+```http
+DELETE /api/users/:id     # Admin only
+```
+
+### Logs (Authenticated)
+Visibility varies by role: User (own), Manager (broader), Admin (all).
+```http
+GET /api/logs?action=login&userId=<id>&startDate=2025-01-01&endDate=2025-01-31&page=1&limit=50
+```
+```http
+GET /api/logs/export?format=csv&action=login_failed
+```
+```http
+GET /api/logs/summary
+```
+
+### Stats (Manager or Admin)
+```http
+GET /api/stats/users
+```
+```http
+GET /api/stats/logins
+```
+```http
+GET /api/stats/active-users
+```
+
+### Protected Demo
+```http
+GET /api/protected/dashboard   # Any authenticated user
+```
+```http
+GET /api/protected/admin       # Admin only (NOTE: middleware checks lowercase 'admin')
+```
+
+### cURL Snippets (Windows PowerShell adapt quotes as needed)
+```bash
+curl -X POST http://localhost:3000/api/auth/login ^
+  -H "Content-Type: application/json" ^
+  -d "{ \"email\":\"jane@example.com\", \"password\":\"StrongPass123!\" }"
+```
+```bash
+curl -X GET http://localhost:3000/api/users ^
+  -H "Authorization: Bearer <admin-access-token>"
+```
+```bash
+curl -X PUT http://localhost:3000/api/users/<id>/role ^
+  -H "Authorization: Bearer <admin-access-token>" ^
+  -H "Content-Type: application/json" ^
+  -d "{ \"role\":\"Manager\" }"
+```
+
+## Models (Key Fields)
+User: name, email, password (hashed), role, loginAttempts, accountLocked, lastLogin, createdAt
+RefreshToken: token, user (ref), expiresAt, createdAt
+ActivityLog: user, action, ipAddress, userAgent, targetUser, metadata, createdAt
+
+## Role Matrix
+| Action | User | Manager | Admin |
+|--------|------|---------|-------|
+| View own profile | ✅ | ✅ | ✅ |
+| List all users | ❌ | ❌ | ✅ |
+| View other user | ❌ | ✅ | ✅ |
+| Update own profile | ✅ | ✅ | ✅ |
+| Update other profile | ❌ | ✅ | ✅ |
+| Change roles | ❌ | ❌ | ✅ |
+| Delete user | ❌ | ❌ | ✅ |
+| View logs (all) | ❌ | Partial | ✅ |
+| Export logs | Own scope | Partial | ✅ |
+| Stats endpoints | ❌ | ✅ | ✅ |
+
+(“Partial” = broader visibility but possibly restricted fields.)
+
+## Logs & Stats
+- Activity types: user_created, login, login_failed, logout, role_changed, profile_updated, user_deleted, logs_viewed, data_exported
+- Stats aggregate login success/failure + active users last 24h.
+
+## Testing
+```bash
+npm test
+```
+Uses: jest + supertest + mongodb-memory-server. Test setup in `tests/setup.js`.
+
+## Security Notes
+- Ensure strong secrets in production
+- Consider rotating refresh tokens instead of reusing
+- Add account unlock process for locked users
+- Implement input validation expansion (express-validator imported)
+- Consider audit log retention policies
+
+## Known Issues / TODO
+- In `middleware/auth.js` the helper `requireAdmin` checks for role === 'admin' (lowercase) while roles elsewhere are capitalized (e.g., 'Admin'). Harmonize casing.
+- Add OpenAPI/Swagger doc generation.
+- Add pagination metadata to logs export (JSON) if needed.
+- Add password reset & email verification.
+
+## License
+ISC
 
 ## Author
 Ikechukwu Okwuchukwu Amaechina
